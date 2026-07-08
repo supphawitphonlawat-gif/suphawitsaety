@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ระบบตรวจสอบความปลอดภัย</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body, #root { height: 100%; }
+  body { margin: 0; font-family: 'Sarabun', sans-serif; }
+  .font-display { font-family: 'Chakra Petch', 'Sarabun', sans-serif; }
+  .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+  @media print {
+    .no-print { display: none !important; }
+    .print-area { display: block !important; }
+  }
+</style>
+</head>
+<body class="bg-slate-50">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+/* ---------------------------------------------------------------------- */
+/*  Minimal inline icon set (replaces lucide-react)                        */
+/* ---------------------------------------------------------------------- */
+const ICON = {
+  LayoutDashboard: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>,
+  ListChecks: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 6 2 2 3-3"/><path d="m3 14 2 2 3-3"/><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="14" x2="21" y2="14"/><line x1="10" y1="19" x2="21" y2="19"/></svg>,
+  Boxes: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5"/><line x1="12" y1="12" x2="12" y2="22"/></svg>,
+  CalendarDays: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>,
+  FileBarChart: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="9" y1="17" x2="9" y2="13"/><line x1="12" y1="17" x2="12" y2="10"/><line x1="15" y1="17" x2="15" y2="14"/></svg>,
+  Users: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+  Settings: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+  Search: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+  Bell: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>,
+  Sun: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg>,
+  Moon: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>,
+  Plus: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  Pencil: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>,
+  Trash2: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
+  QrCode: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><line x1="14" y1="14" x2="14" y2="14.01"/><line x1="18" y1="14" x2="18" y2="18"/><line x1="14" y1="18" x2="17" y2="18"/><line x1="14" y1="21" x2="21" y2="21"/><line x1="21" y1="14" x2="21" y2="17"/></svg>,
+  Upload: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
+  Download: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
+  Printer: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>,
+  X: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  ChevronLeft: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>,
+  ChevronRight: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>,
+  ImagePlus: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>,
+  History: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><polyline points="12 7 12 12 15 15"/></svg>,
+  CheckCircle2: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>,
+  AlertTriangle: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m10.29 3.86-8.18 14.18A2 2 0 0 0 3.9 21h16.2a2 2 0 0 0 1.79-2.96L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
+  XCircle: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>,
+  Menu: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
+  Save: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>,
+  ClipboardList: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/></svg>,
+  PackagePlus: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 16h6M19 13v6"/><path d="M21 10V7l-9-4-9 4v10l9 4"/><path d="m3.3 7 8.7 4 8.7-4"/><line x1="12" y1="22" x2="12" y2="11"/></svg>,
+  FileSpreadsheet: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="8" y1="13" x2="8" y2="21"/></svg>,
+  ShieldCheck: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>,
+  RotateCcw: (c) => <svg viewBox="0 0 24 24" className={c} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>,
+};
+function I({ name, className = "w-4 h-4" }) {
+  const fn = ICON[name];
+  return fn ? fn(className) : null;
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Simple charts (replaces recharts)                                      */
+/* ---------------------------------------------------------------------- */
+
+function SimpleStackedBarChart({ data, keys, colors, height = 260 }) {
+  const max = Math.max(1, ...data.map((d) => keys.reduce((s, k) => s + (d[k] || 0), 0)));
+  const w = 700, h = height, padL = 34, padB = 26, padT = 10, padR = 10;
+  const chartW = w - padL - padR, chartH = h - padT - padB;
+  const barW = data.length ? Math.min(48, chartW / data.length - 14) : 20;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full" style={{ height }} preserveAspectRatio="xMidYMid meet">
+      {[0, 0.25, 0.5, 0.75, 1].map((f, i) => (
+        <line key={i} x1={padL} x2={w - padR} y1={padT + chartH * (1 - f)} y2={padT + chartH * (1 - f)} stroke="#e2e8f0" strokeWidth="1" />
+      ))}
+      {data.map((d, i) => {
+        const x = padL + (chartW / data.length) * i + ((chartW / data.length) - barW) / 2;
+        let yCursor = padT + chartH;
+        const bars = keys.map((k, ki) => {
+          const val = d[k] || 0;
+          const bh = (val / max) * chartH;
+          yCursor -= bh;
+          return <rect key={ki} x={x} y={yCursor} width={barW} height={bh} fill={colors[ki]} rx="3" />;
+        });
+        return (
+          <g key={i}>
+            {bars}
+            <text x={x + barW / 2} y={h - 6} fontSize="10" textAnchor="middle" fill="#64748b">{d.month}</text>
+          </g>
+        );
+      })}
+      {data.length === 0 && <text x={w / 2} y={h / 2} textAnchor="middle" fontSize="12" fill="#94a3b8">ไม่มีข้อมูล</text>}
+    </svg>
+  );
+}
+
+function SimplePieChart({ data, height = 260 }) {
+  const total = data.reduce((s, d) => s + d.value, 0) || 1;
+  const size = 220, r = 85, ir = 55, cx = size / 2, cy = size / 2;
+  let angle = -90;
+  const slices = data.map((d) => {
+    const frac = d.value / total;
+    const startAngle = angle;
+    const endAngle = angle + frac * 360;
+    angle = endAngle;
+    const toXY = (a, rad) => {
+      const rd = (a * Math.PI) / 180;
+      return [cx + rad * Math.cos(rd), cy + rad * Math.sin(rd)];
+    };
+    const [x1, y1] = toXY(startAngle, r);
+    const [x2, y2] = toXY(endAngle, r);
+    const [ix2, iy2] = toXY(endAngle, ir);
+    const [ix1, iy1] = toXY(startAngle, ir);
+    const large = frac > 0.5 ? 1 : 0;
+    const path = frac >= 0.9999
+      ? `M ${cx - r} ${cy} A ${r} ${r} 0 1 1 ${cx + r} ${cy} A ${r} ${r} 0 1 1 ${cx - r} ${cy} Z`
+      : `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${ir} ${ir} 0 ${large} 0 ${ix1} ${iy1} Z`;
+    return { path, color: d.color, name: d.name, value: d.value };
+  });
+  return (
+    <div className="flex flex-col items-center gap-3" style={{ height }}>
+      <svg viewBox={`0 0 ${size} ${size}`} style={{ width: size, height: size }}>
+        {data.every((d) => d.value === 0)
+          ? <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e2e8f0" strokeWidth="20" />
+          : slices.map((s, i) => <path key={i} d={s.path} fill={s.color} />)}
+      </svg>
+      <div className="flex flex-wrap justify-center gap-3">
+        {data.map((d, i) => (
+          <div key={i} className="flex items-center gap-1.5 text-xs">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: d.color }} />
+            <span>{d.name} ({d.value})</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Constants & helpers                                                    */
+/* ---------------------------------------------------------------------- */
+
+const STORAGE_KEY = "inspection-app-data-v1";
+
+const FREQ_PRESETS = [
+  { label: "รายวัน", days: 1 },
+  { label: "รายสัปดาห์", days: 7 },
+  { label: "รายเดือน", days: 30 },
+  { label: "ราย 3 เดือน", days: 90 },
+  { label: "ราย 6 เดือน", days: 180 },
+  { label: "รายปี", days: 365 },
+  { label: "กำหนดเอง", days: 0 },
+];
+
+const RESULT_OPTIONS = ["ผ่าน", "ไม่ผ่าน", "ต้องแก้ไข"];
+const FIELD_TYPES = [
+  { value: "text", label: "ข้อความ" },
+  { value: "number", label: "ตัวเลข" },
+  { value: "date", label: "วันที่" },
+  { value: "select", label: "ตัวเลือก" },
+];
+
+const DEFAULT_TYPES = [
+  { id: "t-extinguisher", name: "ถังดับเพลิง", icon: "🧯", defaultFreq: 90,
+    fields: [
+      { id: "f-pressure", label: "แรงดัน (บาร์)", type: "number" },
+      { id: "f-expire", label: "วันหมดอายุ", type: "date" },
+    ] },
+  { id: "t-hosecabinet", name: "ตู้เก็บสายน้ำดับเพลิง", icon: "🚒", defaultFreq: 180, fields: [] },
+  { id: "t-lift", name: "ลิฟต์", icon: "🛗", defaultFreq: 30,
+    fields: [
+      { id: "f-vendor", label: "ผู้ให้บริการบำรุงรักษา", type: "text" },
+      { id: "f-license", label: "เลขที่ใบอนุญาต", type: "text" },
+    ] },
+  { id: "t-firealarm", name: "ระบบ Fire Alarm", icon: "🔔", defaultFreq: 180, fields: [] },
+  { id: "t-emergencylight", name: "ไฟฉุกเฉิน", icon: "💡", defaultFreq: 90, fields: [] },
+  { id: "t-exitsign", name: "ป้ายทางหนีไฟ", icon: "🚪", defaultFreq: 180, fields: [] },
+  { id: "t-firstaid", name: "ชุดปฐมพยาบาล", icon: "⛑️", defaultFreq: 30,
+    fields: [ { id: "f-expire2", label: "วันหมดอายุยา/เวชภัณฑ์", type: "date" } ] },
+  { id: "t-ppe", name: "PPE", icon: "🦺", defaultFreq: 30, fields: [] },
+  { id: "t-forklift", name: "รถยก (Forklift)", icon: "🚜", defaultFreq: 30,
+    fields: [ { id: "f-hours", label: "ชั่วโมงการทำงาน", type: "number" } ] },
+  { id: "t-machine", name: "เครื่องจักร", icon: "⚙️", defaultFreq: 90, fields: [] },
+  { id: "t-electric", name: "ระบบไฟฟ้า", icon: "⚡", defaultFreq: 365, fields: [] },
+  { id: "t-gas", name: "ระบบแก๊ส", icon: "🔥", defaultFreq: 180, fields: [] },
+];
+
+const DEFAULT_SETTINGS = {
+  companyName: "บริษัท ตัวอย่าง จำกัด",
+  alertDays: [7, 15, 30],
+  soonThreshold: 30,
+  theme: "light",
+};
+
+const DEFAULT_USERS = [
+  { id: "u-admin", name: "ผู้ดูแลระบบ", role: "Admin" },
+  { id: "u-user1", name: "เจ้าหน้าที่ความปลอดภัย", role: "User" },
+];
+
+function uid(prefix = "id") {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+function addDays(dateStr, days) {
+  const d = new Date(dateStr + "T00:00:00");
+  d.setDate(d.getDate() + Number(days || 0));
+  return d.toISOString().slice(0, 10);
+}
+function diffDaysFromToday(dateStr) {
+  if (!dateStr) return null;
+  const a = new Date(todayStr() + "T00:00:00");
+  const b = new Date(dateStr + "T00:00:00");
+  return Math.round((b - a) / 86400000);
+}
+function formatThaiDate(dateStr) {
+  if (!dateStr) return "-";
+  try {
+    return new Date(dateStr + "T00:00:00").toLocaleDateString("th-TH", {
+      year: "numeric", month: "short", day: "numeric",
+    });
+  } catch { return dateStr; }
+}
+function computeDueStatus(item, settings) {
+  if (!item.lastInspected || !item.nextDue) return "overdue";
+  const diff = diffDaysFromToday(item.nextDue);
+  if (diff < 0) return "overdue";
+  if (diff <= (settings.soonThreshold || 30)) return "soon";
+  return "ok";
+}
+const STATUS_META = {
+  ok: { label: "ตรวจแล้ว", dot: "bg-emerald-500", text: "text-emerald-700", bg: "bg-emerald-50", border: "border-emerald-200", darkText: "text-emerald-400", darkBg: "bg-emerald-500/10", darkBorder: "border-emerald-500/30" },
+  soon: { label: "ใกล้ครบกำหนด", dot: "bg-amber-500", text: "text-amber-700", bg: "bg-amber-50", border: "border-amber-200", darkText: "text-amber-400", darkBg: "bg-amber-500/10", darkBorder: "border-amber-500/30" },
+  overdue: { label: "เกินกำหนด", dot: "bg-red-500", text: "text-red-700", bg: "bg-red-50", border: "border-red-200", darkText: "text-red-400", darkBg: "bg-red-500/10", darkBorder: "border-red-500/30" },
+};
+const RESULT_META = {
+  "ผ่าน": { icon: "CheckCircle2", cls: "text-emerald-600" },
+  "ไม่ผ่าน": { icon: "XCircle", cls: "text-red-600" },
+  "ต้องแก้ไข": { icon: "AlertTriangle", cls: "text-amber-600" },
+};
+
+function makeSampleItems(types) {
+  const t = (name) => types.find((x) => x.name === name);
+  const mk = (typeName, code, name, loc, building, floor, dept, freq, lastOffset, inspector, result) => {
+    const ty = t(typeName);
+    const last = addDays(todayStr(), -lastOffset);
+    return {
+      id: uid("item"),
+      typeId: ty ? ty.id : types[0].id,
+      code, name, location: loc, building, floor, department: dept,
+      frequencyDays: freq,
+      lastInspected: last,
+      nextDue: addDays(last, freq),
+      inspector, result,
+      defect: result === "ผ่าน" ? "" : "พบความผิดปกติเล็กน้อย ต้องติดตามผล",
+      notes: "", images: [], documents: [], customValues: {},
+      history: [ { id: uid("h"), date: last, inspector, result, defect: "", note: "ตรวจสอบตามรอบปกติ" } ],
+    };
+  };
+  return [
+    mk("ถังดับเพลิง", "FE-001", "ถังดับเพลิงชั้น 1 โซน A", "ทางเดินหน้าลิฟต์", "อาคาร A", "ชั้น 1", "ฝ่ายผลิต", 90, 80, "สมชาย ใจดี", "ผ่าน"),
+    mk("ถังดับเพลิง", "FE-002", "ถังดับเพลิงชั้น 2 โซน B", "ใกล้บันไดหนีไฟ", "อาคาร A", "ชั้น 2", "ฝ่ายคลังสินค้า", 90, 5, "สมชาย ใจดี", "ผ่าน"),
+    mk("ลิฟต์", "LF-01", "ลิฟต์โดยสารอาคาร A", "ล็อบบี้", "อาคาร A", "ชั้น 1", "ส่วนกลาง", 30, 40, "วิชัย มั่นคง", "ต้องแก้ไข"),
+    mk("ระบบ Fire Alarm", "FA-01", "แผงควบคุม Fire Alarm หลัก", "ห้องควบคุม", "อาคาร A", "ชั้น 1", "ฝ่ายวิศวกรรม", 180, 200, "วิชัย มั่นคง", "ผ่าน"),
+    mk("PPE", "PPE-010", "ชุดหน้ากากกันสารเคมี", "คลังอุปกรณ์นิรภัย", "อาคาร B", "ชั้น 1", "ฝ่ายผลิต", 30, 3, "อรุณี แสงทอง", "ผ่าน"),
+    mk("รถยก (Forklift)", "FK-02", "รถยกไฟฟ้า หมายเลข 2", "ลานจอดรถยก", "อาคาร B", "ชั้น 1", "ฝ่ายคลังสินค้า", 30, 33, "อรุณี แสงทอง", "ไม่ผ่าน"),
+  ];
+}
+
+function cx(...arr) { return arr.filter(Boolean).join(" "); }
+
+/* ---------------------------------------------------------------------- */
+/*  Main App                                                               */
+/* ---------------------------------------------------------------------- */
+
+function App() {
+  const [ready, setReady] = useState(false);
+  const [data, setData] = useState(null);
+  const [page, setPage] = useState("dashboard");
+  const [theme, setTheme] = useState("light");
+  const [currentUser, setCurrentUser] = useState(DEFAULT_USERS[0]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const saveTimer = useRef(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await window.storage.get(STORAGE_KEY, true);
+        if (res && res.value) {
+          const parsed = JSON.parse(res.value);
+          setData(parsed);
+          setTheme(parsed.settings?.theme || "light");
+        } else {
+          const initial = {
+            types: DEFAULT_TYPES,
+            settings: DEFAULT_SETTINGS,
+            users: DEFAULT_USERS,
+            logs: [{ id: uid("log"), date: new Date().toISOString(), user: "ระบบ", action: "สร้างข้อมูลเริ่มต้น", detail: "ตั้งค่าเริ่มต้นระบบ" }],
+          };
+          initial.items = makeSampleItems(initial.types);
+          setData(initial);
+          await window.storage.set(STORAGE_KEY, JSON.stringify(initial), true);
+        }
+      } catch (e) {
+        const initial = {
+          types: DEFAULT_TYPES, settings: DEFAULT_SETTINGS, users: DEFAULT_USERS,
+          logs: [], items: makeSampleItems(DEFAULT_TYPES),
+        };
+        setData(initial);
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !data) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      try { await window.storage.set(STORAGE_KEY, JSON.stringify(data), true); }
+      catch (e) { showToast("บันทึกข้อมูลไม่สำเร็จ ลองอีกครั้ง", "error"); }
+    }, 500);
+    return () => clearTimeout(saveTimer.current);
+  }, [data, ready]);
+
+  function showToast(msg, kind = "success") {
+    setToast({ msg, kind, id: uid("t") });
+    setTimeout(() => setToast((t2) => (t2 && t2.msg === msg ? null : t2)), 3000);
+  }
+
+  function updateData(updater) {
+    setData((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      return next;
+    });
+  }
+  function addLog(action, detail) {
+    updateData((prev) => ({
+      ...prev,
+      logs: [{ id: uid("log"), date: new Date().toISOString(), user: currentUser.name, action, detail }, ...prev.logs].slice(0, 500),
+    }));
+  }
+  function setThemeAndSave(nextTheme) {
+    setTheme(nextTheme);
+    updateData((prev) => ({ ...prev, settings: { ...prev.settings, theme: nextTheme } }));
+  }
+
+  if (!ready || !data) {
+    return (
+      <div className="w-full h-full min-h-[500px] flex items-center justify-center bg-slate-50 text-slate-500">
+        <div className="flex flex-col items-center gap-3">
+          <I name="ShieldCheck" className="w-10 h-10 animate-pulse text-teal-600" />
+          <div>กำลังโหลดข้อมูลระบบตรวจสอบความปลอดภัย...</div>
+        </div>
+      </div>
+    );
+  }
+
+  const t = {
+    bg: theme === "dark" ? "bg-slate-950" : "bg-slate-50",
+    panel: theme === "dark" ? "bg-slate-900" : "bg-white",
+    panelBorder: theme === "dark" ? "border-slate-800" : "border-slate-200",
+    text: theme === "dark" ? "text-slate-100" : "text-slate-900",
+    subtext: theme === "dark" ? "text-slate-400" : "text-slate-500",
+    border: theme === "dark" ? "border-slate-800" : "border-slate-200",
+    input: theme === "dark" ? "bg-slate-800 border-slate-700 text-slate-100 placeholder-slate-500" : "bg-white border-slate-300 text-slate-900 placeholder-slate-400",
+    hover: theme === "dark" ? "hover:bg-slate-800" : "hover:bg-slate-100",
+    tableHead: theme === "dark" ? "bg-slate-800/60 text-slate-400" : "bg-slate-100 text-slate-500",
+    divide: theme === "dark" ? "divide-slate-800" : "divide-slate-200",
+  };
+
+  const ctx = { data, updateData, addLog, showToast, currentUser, t, theme };
+
+  const NAV = [
+    { id: "dashboard", label: "แดชบอร์ด", icon: "LayoutDashboard" },
+    { id: "items", label: "รายการอุปกรณ์", icon: "ListChecks" },
+    { id: "types", label: "ประเภทการตรวจ", icon: "Boxes" },
+    { id: "calendar", label: "ปฏิทิน", icon: "CalendarDays" },
+    { id: "reports", label: "รายงาน", icon: "FileBarChart" },
+    { id: "users", label: "ผู้ใช้งาน", icon: "Users" },
+    { id: "settings", label: "ตั้งค่า", icon: "Settings" },
+  ];
+
+  const overdueCount = data.items.filter((i) => computeDueStatus(i, data.settings) === "overdue").length;
+  const soonCount = data.items.filter((i) => computeDueStatus(i, data.settings) === "soon").length;
+
+  return (
+    <div className={cx("w-full min-h-screen flex", t.bg, t.text)} style={{ fontFamily: "'Sarabun', sans-serif" }}>
+      <aside className={cx(
+        "no-print fixed lg:static z-30 top-0 left-0 h-full w-64 shrink-0 flex flex-col border-r transition-transform",
+        "bg-slate-900 border-slate-800",
+        sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+      )}>
+        <div className="flex items-center gap-2 px-5 py-5 border-b border-slate-800">
+          <div className="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center shrink-0">
+            <I name="ShieldCheck" className="w-5 h-5 text-white" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-display font-semibold text-white text-sm leading-tight truncate">ระบบตรวจสอบความปลอดภัย</div>
+            <div className="text-[11px] text-slate-400 truncate">{data.settings.companyName}</div>
+          </div>
+        </div>
+        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-1">
+          {NAV.map((n) => {
+            const active = page === n.id;
+            return (
+              <button key={n.id}
+                onClick={() => { setPage(n.id); setSidebarOpen(false); }}
+                className={cx(
+                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors font-display",
+                  active ? "bg-teal-600 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                )}>
+                <I name={n.icon} className="w-4 h-4 shrink-0" />
+                <span className="truncate">{n.label}</span>
+                {n.id === "items" && overdueCount > 0 && (
+                  <span className="ml-auto text-[10px] bg-red-500 text-white rounded-full px-1.5 py-0.5">{overdueCount}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="p-3 border-t border-slate-800 text-[11px] text-slate-500">
+          เข้าสู่ระบบในฐานะ: <span className="text-slate-300">{currentUser.name}</span> ({currentUser.role})
+        </div>
+      </aside>
+      {sidebarOpen && <div className="no-print fixed inset-0 bg-black/40 z-20 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className={cx("no-print sticky top-0 z-10 flex items-center gap-3 px-4 py-3 border-b", t.panel, t.panelBorder)}>
+          <button className={cx("lg:hidden p-2 rounded-lg", t.hover)} onClick={() => setSidebarOpen(true)}>
+            <I name="Menu" className="w-5 h-5" />
+          </button>
+          <div className="font-display font-semibold hidden sm:block">{NAV.find((n) => n.id === page)?.label}</div>
+          <div className="flex-1" />
+          <div className="hidden md:flex items-center gap-2 relative">
+            {(overdueCount > 0 || soonCount > 0) && (
+              <div className={cx("flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border", overdueCount > 0 ? (theme === "dark" ? "border-red-500/30 bg-red-500/10 text-red-400" : "border-red-200 bg-red-50 text-red-700") : (theme === "dark" ? "border-amber-500/30 bg-amber-500/10 text-amber-400" : "border-amber-200 bg-amber-50 text-amber-700"))}>
+                <I name="Bell" className="w-3.5 h-3.5" />
+                {overdueCount > 0 ? `เกินกำหนด ${overdueCount} รายการ` : `ใกล้ครบกำหนด ${soonCount} รายการ`}
+              </div>
+            )}
+          </div>
+          <select
+            value={currentUser.id}
+            onChange={(e) => setCurrentUser(data.users.find((u) => u.id === e.target.value) || currentUser)}
+            className={cx("text-xs rounded-lg border px-2 py-1.5 outline-none", t.input)}>
+            {data.users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
+          </select>
+          <button onClick={() => setThemeAndSave(theme === "dark" ? "light" : "dark")} className={cx("p-2 rounded-lg", t.hover)} title="สลับโหมดมืด/สว่าง">
+            <I name={theme === "dark" ? "Sun" : "Moon"} className="w-4 h-4" />
+          </button>
+        </header>
+
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+          {page === "dashboard" && <Dashboard ctx={ctx} setPage={setPage} />}
+          {page === "items" && <ItemsPage ctx={ctx} />}
+          {page === "types" && <TypesPage ctx={ctx} />}
+          {page === "calendar" && <CalendarPage ctx={ctx} />}
+          {page === "reports" && <ReportsPage ctx={ctx} />}
+          {page === "users" && <UsersPage ctx={ctx} />}
+          {page === "settings" && <SettingsPage ctx={ctx} setPage={setPage} />}
+        </main>
+      </div>
+
+      {toast && (
+        <div className={cx("no-print fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium",
+          toast.kind === "error" ? "bg-red-600 text-white" : "bg-slate-900 text-white")}>
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Small UI primitives                                                    */
+/* ---------------------------------------------------------------------- */
+
+function StatCard({ icon, label, value, accent, t }) {
+  return (
+    <div className={cx("rounded-2xl border p-4 flex items-center gap-3", t.panel, t.panelBorder)}>
+      <div className={cx("w-11 h-11 rounded-xl flex items-center justify-center shrink-0", accent)}>
+        <I name={icon} className="w-5 h-5 text-white" />
+      </div>
+      <div className="min-w-0">
+        <div className={cx("text-2xl font-display font-semibold leading-tight", t.text)}>{value}</div>
+        <div className={cx("text-xs", t.subtext)}>{label}</div>
+      </div>
+    </div>
+  );
+}
+
+function StatusBadge({ status, theme }) {
+  const m = STATUS_META[status];
+  return (
+    <span className={cx("inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full border",
+      theme === "dark" ? cx(m.darkBg, m.darkBorder, m.darkText) : cx(m.bg, m.border, m.text))}>
+      <span className={cx("w-1.5 h-1.5 rounded-full", m.dot)} />
+      {m.label}
+    </span>
+  );
+}
+
+function ResultBadge({ result }) {
+  if (!result) return <span className="text-xs text-slate-400">ยังไม่ได้ตรวจ</span>;
+  const m = RESULT_META[result] || RESULT_META["ผ่าน"];
+  return (
+    <span className={cx("inline-flex items-center gap-1 text-xs font-medium", m.cls)}>
+      <I name={m.icon} className="w-3.5 h-3.5" /> {result}
+    </span>
+  );
+}
+
+function Modal({ title, onClose, children, wide }) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 bg-black/50 no-print" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()}
+        className={cx("bg-white rounded-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 sticky top-0 bg-white z-10 rounded-t-2xl">
+          <div className="font-display font-semibold text-slate-900">{title}</div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><I name="X" className="w-4 h-4" /></button>
+        </div>
+        <div className="p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children, required }) {
+  return (
+    <label className="block mb-3">
+      <div className="text-xs font-medium text-slate-600 mb-1">{label}{required && <span className="text-red-500"> *</span>}</div>
+      {children}
+    </label>
+  );
+}
+const inputCls = "w-full text-sm rounded-lg border border-slate-300 px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500";
+
+/* ---------------------------------------------------------------------- */
+/*  Dashboard                                                              */
+/* ---------------------------------------------------------------------- */
+
+function Dashboard({ ctx, setPage }) {
+  const { data, t, theme } = ctx;
+  const items = data.items;
+  const statuses = items.map((i) => computeDueStatus(i, data.settings));
+  const okCount = statuses.filter((s) => s === "ok").length;
+  const soonCount = statuses.filter((s) => s === "soon").length;
+  const overdueCount = statuses.filter((s) => s === "overdue").length;
+
+  const today = todayStr();
+  const dueToday = items.filter((i) => i.nextDue === today);
+  const overdueItems = items.filter((i, idx) => statuses[idx] === "overdue").sort((a, b) => (a.nextDue || "").localeCompare(b.nextDue || ""));
+
+  const monthly = useMemo(() => {
+    const map = {};
+    items.forEach((i) => (i.history || []).forEach((h) => {
+      const m = (h.date || "").slice(0, 7);
+      if (!m) return;
+      map[m] = map[m] || { month: m, "ผ่าน": 0, "ไม่ผ่าน": 0, "ต้องแก้ไข": 0 };
+      map[m][h.result] = (map[m][h.result] || 0) + 1;
+    }));
+    return Object.values(map).sort((a, b) => a.month.localeCompare(b.month)).slice(-6);
+  }, [items]);
+
+  const pieData = [
+    { name: "ตรวจแล้ว", value: okCount, color: "#10b981" },
+    { name: "ใกล้ครบกำหนด", value: soonCount, color: "#f59e0b" },
+    { name: "เกินกำหนด", value: overdueCount, color: "#ef4444" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard icon="Boxes" label="รายการทั้งหมด" value={items.length} accent="bg-slate-700" t={t} />
+        <StatCard icon="CheckCircle2" label="ตรวจแล้ว (ปกติ)" value={okCount} accent="bg-emerald-500" t={t} />
+        <StatCard icon="AlertTriangle" label="ใกล้ครบกำหนด" value={soonCount} accent="bg-amber-500" t={t} />
+        <StatCard icon="XCircle" label="เกินกำหนด" value={overdueCount} accent="bg-red-500" t={t} />
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-4">
+        <div className={cx("lg:col-span-2 rounded-2xl border p-4", t.panel, t.panelBorder)}>
+          <div className="font-display font-semibold mb-3 text-sm">สถิติผลการตรวจรายเดือน (6 เดือนล่าสุด)</div>
+          <SimpleStackedBarChart data={monthly} keys={["ผ่าน", "ต้องแก้ไข", "ไม่ผ่าน"]} colors={["#10b981", "#f59e0b", "#ef4444"]} />
+          <div className="flex gap-4 mt-2 text-xs justify-center">
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500"/>ผ่าน</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500"/>ต้องแก้ไข</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500"/>ไม่ผ่าน</span>
+          </div>
+        </div>
+        <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+          <div className="font-display font-semibold mb-3 text-sm">สัดส่วนสถานะกำหนดตรวจ</div>
+          <SimplePieChart data={pieData} />
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="font-display font-semibold text-sm">รายการที่ต้องตรวจวันนี้</div>
+            <span className="text-xs text-slate-400">{dueToday.length} รายการ</span>
+          </div>
+          {dueToday.length === 0 ? <EmptyMini text="ไม่มีรายการที่ต้องตรวจวันนี้" /> :
+            <ul className="space-y-2">
+              {dueToday.map((i) => (
+                <li key={i.id} className={cx("flex items-center justify-between text-sm px-3 py-2 rounded-lg", theme === "dark" ? "bg-slate-800/60" : "bg-slate-50")}>
+                  <span className="truncate font-mono-code text-xs">{i.code}</span>
+                  <span className="truncate flex-1 px-2">{i.name}</span>
+                  <span className={cx("text-xs", t.subtext)}>{i.department}</span>
+                </li>
+              ))}
+            </ul>}
+        </div>
+        <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="font-display font-semibold text-sm">รายการที่เกินกำหนด</div>
+            <button onClick={() => setPage("items")} className="text-xs text-teal-600 hover:underline">ดูทั้งหมด</button>
+          </div>
+          {overdueItems.length === 0 ? <EmptyMini text="ไม่มีรายการเกินกำหนด ยอดเยี่ยม!" /> :
+            <ul className="space-y-2">
+              {overdueItems.slice(0, 6).map((i) => (
+                <li key={i.id} className={cx("flex items-center justify-between text-sm px-3 py-2 rounded-lg border", theme === "dark" ? "bg-red-500/5 border-red-500/20" : "bg-red-50 border-red-100")}>
+                  <span className="truncate font-mono-code text-xs">{i.code}</span>
+                  <span className="truncate flex-1 px-2">{i.name}</span>
+                  <span className="text-xs text-red-500 shrink-0">{formatThaiDate(i.nextDue)}</span>
+                </li>
+              ))}
+            </ul>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EmptyMini({ text }) {
+  return <div className="text-sm text-slate-400 text-center py-6">{text}</div>;
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Items page                                                             */
+/* ---------------------------------------------------------------------- */
+
+function ItemsPage({ ctx }) {
+  const { data, updateData, addLog, showToast, t, theme } = ctx;
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterDept, setFilterDept] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [detailItem, setDetailItem] = useState(null);
+  const [qrItem, setQrItem] = useState(null);
+  const [inspectItem, setInspectItem] = useState(null);
+
+  const departments = useMemo(() => Array.from(new Set(data.items.map((i) => i.department).filter(Boolean))), [data.items]);
+
+  const filtered = useMemo(() => {
+    return data.items.filter((i) => {
+      const st = computeDueStatus(i, data.settings);
+      if (filterType && i.typeId !== filterType) return false;
+      if (filterStatus && st !== filterStatus) return false;
+      if (filterDept && i.department !== filterDept) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        const hay = [i.code, i.name, i.location, i.department, i.inspector].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => (a.nextDue || "").localeCompare(b.nextDue || ""));
+  }, [data.items, data.settings, search, filterType, filterStatus, filterDept]);
+
+  function typeName(id) { return data.types.find((x) => x.id === id)?.name || "-"; }
+
+  function saveItem(item) {
+    updateData((prev) => {
+      const exists = prev.items.some((i) => i.id === item.id);
+      return { ...prev, items: exists ? prev.items.map((i) => (i.id === item.id ? item : i)) : [...prev.items, item] };
+    });
+    addLog(editingItem ? "แก้ไขรายการอุปกรณ์" : "เพิ่มรายการอุปกรณ์", `${item.code} - ${item.name}`);
+    showToast(editingItem ? "บันทึกการแก้ไขแล้ว" : "เพิ่มรายการใหม่แล้ว");
+    setShowForm(false); setEditingItem(null);
+  }
+  function deleteItem(item) {
+    if (!window.confirm(`ลบรายการ "${item.name}" ใช่หรือไม่?`)) return;
+    updateData((prev) => ({ ...prev, items: prev.items.filter((i) => i.id !== item.id) }));
+    addLog("ลบรายการอุปกรณ์", `${item.code} - ${item.name}`);
+    showToast("ลบรายการแล้ว");
+  }
+  function recordInspection(item, entry) {
+    const nextDue = addDays(entry.date, item.frequencyDays);
+    const updated = {
+      ...item, lastInspected: entry.date, nextDue, inspector: entry.inspector, result: entry.result, defect: entry.defect, notes: entry.note || item.notes,
+      history: [{ id: uid("h"), ...entry }, ...(item.history || [])],
+    };
+    updateData((prev) => ({ ...prev, items: prev.items.map((i) => (i.id === item.id ? updated : i)) }));
+    addLog("บันทึกผลตรวจ", `${item.code} - ${entry.result}`);
+    showToast("บันทึกผลตรวจสำเร็จ");
+    setInspectItem(null);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className={cx("rounded-2xl border p-4 flex flex-wrap items-center gap-2", t.panel, t.panelBorder)}>
+        <div className="relative flex-1 min-w-[180px]">
+          <span className="absolute left-3 top-2.5 text-slate-400"><I name="Search" className="w-4 h-4" /></span>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหารหัส ชื่อ สถานที่ ผู้ตรวจ..."
+            className={cx("w-full pl-9 pr-3 py-2 text-sm rounded-lg border outline-none", t.input)} />
+        </div>
+        <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className={cx("text-sm rounded-lg border px-2 py-2", t.input)}>
+          <option value="">ทุกประเภท</option>
+          {data.types.map((ty) => <option key={ty.id} value={ty.id}>{ty.icon} {ty.name}</option>)}
+        </select>
+        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className={cx("text-sm rounded-lg border px-2 py-2", t.input)}>
+          <option value="">ทุกสถานะ</option>
+          <option value="ok">ตรวจแล้ว</option>
+          <option value="soon">ใกล้ครบกำหนด</option>
+          <option value="overdue">เกินกำหนด</option>
+        </select>
+        <select value={filterDept} onChange={(e) => setFilterDept(e.target.value)} className={cx("text-sm rounded-lg border px-2 py-2", t.input)}>
+          <option value="">ทุกแผนก</option>
+          {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+        </select>
+        <button onClick={() => { setEditingItem(null); setShowForm(true); }}
+          className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-3 py-2 rounded-lg">
+          <I name="Plus" className="w-4 h-4" /> เพิ่มรายการ
+        </button>
+      </div>
+
+      <div className={cx("rounded-2xl border overflow-hidden", t.panel, t.panelBorder)}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className={t.tableHead}>
+              <tr className="text-left">
+                <th className="px-4 py-2.5 font-medium">รหัส</th>
+                <th className="px-4 py-2.5 font-medium">ชื่ออุปกรณ์ / ประเภท</th>
+                <th className="px-4 py-2.5 font-medium hidden md:table-cell">สถานที่</th>
+                <th className="px-4 py-2.5 font-medium hidden lg:table-cell">ตรวจล่าสุด</th>
+                <th className="px-4 py-2.5 font-medium">ครบกำหนดถัดไป</th>
+                <th className="px-4 py-2.5 font-medium">สถานะ</th>
+                <th className="px-4 py-2.5 font-medium hidden md:table-cell">ผลตรวจ</th>
+                <th className="px-4 py-2.5 font-medium text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody className={cx("divide-y", t.divide)}>
+              {filtered.map((i) => {
+                const st = computeDueStatus(i, data.settings);
+                return (
+                  <tr key={i.id} className={t.hover}>
+                    <td className="px-4 py-2.5 font-mono-code text-xs">{i.code}</td>
+                    <td className="px-4 py-2.5">
+                      <button onClick={() => setDetailItem(i)} className="text-left hover:text-teal-600">
+                        <div className="font-medium">{i.name}</div>
+                        <div className={cx("text-xs", t.subtext)}>{data.types.find((x) => x.id === i.typeId)?.icon} {typeName(i.typeId)}</div>
+                      </button>
+                    </td>
+                    <td className={cx("px-4 py-2.5 hidden md:table-cell text-xs", t.subtext)}>{i.building} / {i.floor}<br />{i.department}</td>
+                    <td className={cx("px-4 py-2.5 hidden lg:table-cell text-xs", t.subtext)}>{formatThaiDate(i.lastInspected)}</td>
+                    <td className="px-4 py-2.5 text-xs">{formatThaiDate(i.nextDue)}</td>
+                    <td className="px-4 py-2.5"><StatusBadge status={st} theme={theme} /></td>
+                    <td className="px-4 py-2.5 hidden md:table-cell"><ResultBadge result={i.result} /></td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center justify-end gap-1">
+                        <button title="บันทึกผลตรวจ" onClick={() => setInspectItem(i)} className="p-1.5 rounded-lg hover:bg-teal-50 text-teal-600"><I name="ClipboardList" className="w-4 h-4" /></button>
+                        <button title="QR Code" onClick={() => setQrItem(i)} className="p-1.5 rounded-lg hover:bg-slate-100"><I name="QrCode" className="w-4 h-4" /></button>
+                        <button title="แก้ไข" onClick={() => { setEditingItem(i); setShowForm(true); }} className="p-1.5 rounded-lg hover:bg-slate-100"><I name="Pencil" className="w-4 h-4" /></button>
+                        <button title="ลบ" onClick={() => deleteItem(i)} className="p-1.5 rounded-lg hover:bg-red-50 text-red-500"><I name="Trash2" className="w-4 h-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filtered.length === 0 && (
+                <tr><td colSpan={8} className="text-center py-10 text-slate-400 text-sm">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {showForm && (
+        <ItemFormModal ctx={ctx} item={editingItem} onClose={() => { setShowForm(false); setEditingItem(null); }} onSave={saveItem} />
+      )}
+      {detailItem && (
+        <ItemDetailModal ctx={ctx} item={data.items.find((x) => x.id === detailItem.id) || detailItem} onClose={() => setDetailItem(null)} />
+      )}
+      {qrItem && <QRModal item={qrItem} typeName={typeName(qrItem.typeId)} onClose={() => setQrItem(null)} />}
+      {inspectItem && <InspectModal ctx={ctx} item={inspectItem} onClose={() => setInspectItem(null)} onSave={(entry) => recordInspection(inspectItem, entry)} />}
+    </div>
+  );
+}
+
+function ItemFormModal({ ctx, item, onClose, onSave }) {
+  const { data } = ctx;
+  const isEdit = !!item;
+  const [form, setForm] = useState(() => item ? { ...item } : {
+    id: uid("item"), typeId: data.types[0]?.id || "", code: "", name: "", location: "",
+    building: "", floor: "", department: "", frequencyDays: 90, lastInspected: todayStr(),
+    inspector: "", result: "ผ่าน", defect: "", notes: "", images: [], documents: [], customValues: {}, history: [],
+  });
+  const type = data.types.find((x) => x.id === form.typeId);
+  const [freqPreset, setFreqPreset] = useState(() => {
+    const preset = FREQ_PRESETS.find((p) => p.days === (item ? item.frequencyDays : (type?.defaultFreq || 90)));
+    return preset ? preset.days : 0;
+  });
+
+  function set(k, v) { setForm((f) => ({ ...f, [k]: v })); }
+  function setCustom(fid, v) { setForm((f) => ({ ...f, customValues: { ...f.customValues, [fid]: v } })); }
+
+  function handleImageUpload(e) {
+    const files = Array.from(e.target.files || []);
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => set("images", [...(form.images || []), { id: uid("img"), name: file.name, data: reader.result }]);
+      reader.readAsDataURL(file);
+    });
+  }
+  function handleDocUpload(e) {
+    const files = Array.from(e.target.files || []);
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => set("documents", [...(form.documents || []), { id: uid("doc"), name: file.name, data: reader.result }]);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (!form.code || !form.name) return;
+    const nextDue = form.lastInspected ? addDays(form.lastInspected, form.frequencyDays) : null;
+    onSave({ ...form, nextDue });
+  }
+
+  return (
+    <Modal title={isEdit ? "แก้ไขรายการอุปกรณ์" : "เพิ่มรายการอุปกรณ์ใหม่"} onClose={onClose} wide>
+      <form onSubmit={handleSubmit}>
+        <div className="grid sm:grid-cols-2 gap-x-4">
+          <Field label="ประเภทการตรวจ" required>
+            <select className={inputCls} value={form.typeId} onChange={(e) => {
+              const ty = data.types.find((x) => x.id === e.target.value);
+              set("typeId", e.target.value);
+              if (ty) { set("frequencyDays", ty.defaultFreq); setFreqPreset(ty.defaultFreq); }
+            }}>
+              {data.types.map((ty) => <option key={ty.id} value={ty.id}>{ty.icon} {ty.name}</option>)}
+            </select>
+          </Field>
+          <Field label="รหัสอุปกรณ์" required>
+            <input className={cx(inputCls, "font-mono-code")} value={form.code} onChange={(e) => set("code", e.target.value)} placeholder="เช่น FE-001" />
+          </Field>
+          <Field label="ชื่ออุปกรณ์" required>
+            <input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} />
+          </Field>
+          <Field label="สถานที่ติดตั้ง">
+            <input className={inputCls} value={form.location} onChange={(e) => set("location", e.target.value)} />
+          </Field>
+          <Field label="อาคาร">
+            <input className={inputCls} value={form.building} onChange={(e) => set("building", e.target.value)} />
+          </Field>
+          <Field label="ชั้น">
+            <input className={inputCls} value={form.floor} onChange={(e) => set("floor", e.target.value)} />
+          </Field>
+          <Field label="แผนก">
+            <input className={inputCls} value={form.department} onChange={(e) => set("department", e.target.value)} />
+          </Field>
+          <Field label="ความถี่ในการตรวจ" required>
+            <select className={inputCls} value={freqPreset} onChange={(e) => {
+              const v = Number(e.target.value); setFreqPreset(v);
+              if (v > 0) set("frequencyDays", v);
+            }}>
+              {FREQ_PRESETS.map((p) => <option key={p.label} value={p.days}>{p.label}</option>)}
+            </select>
+          </Field>
+          {freqPreset === 0 && (
+            <Field label="จำนวนวัน (กำหนดเอง)" required>
+              <input type="number" min={1} className={inputCls} value={form.frequencyDays} onChange={(e) => set("frequencyDays", Number(e.target.value))} />
+            </Field>
+          )}
+          <Field label="วันที่ตรวจล่าสุด">
+            <input type="date" className={inputCls} value={form.lastInspected || ""} onChange={(e) => set("lastInspected", e.target.value)} />
+          </Field>
+          <Field label="ผู้ตรวจสอบ">
+            <input className={inputCls} value={form.inspector} onChange={(e) => set("inspector", e.target.value)} />
+          </Field>
+          <Field label="ผลการตรวจ">
+            <select className={inputCls} value={form.result} onChange={(e) => set("result", e.target.value)}>
+              {RESULT_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </Field>
+          <Field label="รายละเอียดข้อบกพร่อง">
+            <input className={inputCls} value={form.defect} onChange={(e) => set("defect", e.target.value)} />
+          </Field>
+        </div>
+
+        {type && type.fields.length > 0 && (
+          <div className="mt-1 mb-3">
+            <div className="text-xs font-semibold text-slate-500 mb-2 border-t border-slate-200 pt-3">ฟอร์มเฉพาะประเภท: {type.name}</div>
+            <div className="grid sm:grid-cols-2 gap-x-4">
+              {type.fields.map((f) => (
+                <Field key={f.id} label={f.label}>
+                  {f.type === "select" ? (
+                    <select className={inputCls} value={form.customValues?.[f.id] || ""} onChange={(e) => setCustom(f.id, e.target.value)}>
+                      <option value="">เลือก...</option>
+                      {(f.options || []).map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} className={inputCls}
+                      value={form.customValues?.[f.id] || ""} onChange={(e) => setCustom(f.id, e.target.value)} />
+                  )}
+                </Field>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <Field label="หมายเหตุ">
+          <textarea className={inputCls} rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
+        </Field>
+
+        <div className="grid sm:grid-cols-2 gap-4 mt-2">
+          <div>
+            <div className="text-xs font-medium text-slate-600 mb-1">แนบรูปภาพ</div>
+            <label className="flex items-center gap-2 text-sm border border-dashed border-slate-300 rounded-lg px-3 py-2 cursor-pointer hover:bg-slate-50 text-slate-500">
+              <I name="ImagePlus" className="w-4 h-4" /> เลือกรูปภาพ
+              <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+            </label>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {(form.images || []).map((im) => (
+                <div key={im.id} className="relative group">
+                  <img src={im.data} className="w-14 h-14 object-cover rounded-lg border border-slate-200" />
+                  <button type="button" onClick={() => set("images", form.images.filter((x) => x.id !== im.id))}
+                    className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-4.5 h-4.5 flex items-center justify-center text-[10px]">✕</button>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs font-medium text-slate-600 mb-1">แนบเอกสาร</div>
+            <label className="flex items-center gap-2 text-sm border border-dashed border-slate-300 rounded-lg px-3 py-2 cursor-pointer hover:bg-slate-50 text-slate-500">
+              <I name="Upload" className="w-4 h-4" /> เลือกเอกสาร
+              <input type="file" multiple className="hidden" onChange={handleDocUpload} />
+            </label>
+            <div className="flex flex-col gap-1 mt-2">
+              {(form.documents || []).map((dc) => (
+                <div key={dc.id} className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-2 py-1">
+                  <span className="truncate">{dc.name}</span>
+                  <button type="button" onClick={() => set("documents", form.documents.filter((x) => x.id !== dc.id))} className="text-red-500 ml-2">✕</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 mt-5 border-t border-slate-200 pt-4">
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-300 hover:bg-slate-50">ยกเลิก</button>
+          <button type="submit" className="px-4 py-2 text-sm rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium flex items-center gap-1.5"><I name="Save" className="w-4 h-4" /> บันทึก</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function InspectModal({ ctx, item, onClose, onSave }) {
+  const [date, setDate] = useState(todayStr());
+  const [inspector, setInspector] = useState(item.inspector || "");
+  const [result, setResult] = useState("ผ่าน");
+  const [defect, setDefect] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <Modal title={`บันทึกผลตรวจ: ${item.name}`} onClose={onClose}>
+      <Field label="วันที่ตรวจ" required><input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      <Field label="ผู้ตรวจสอบ" required><input className={inputCls} value={inspector} onChange={(e) => setInspector(e.target.value)} /></Field>
+      <Field label="ผลการตรวจ" required>
+        <select className={inputCls} value={result} onChange={(e) => setResult(e.target.value)}>
+          {RESULT_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+        </select>
+      </Field>
+      {result !== "ผ่าน" && <Field label="รายละเอียดข้อบกพร่อง"><input className={inputCls} value={defect} onChange={(e) => setDefect(e.target.value)} /></Field>}
+      <Field label="หมายเหตุ"><textarea className={inputCls} rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      <div className="flex justify-end gap-2 mt-4">
+        <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-300 hover:bg-slate-50">ยกเลิก</button>
+        <button onClick={() => { if (!inspector) return; onSave({ date, inspector, result, defect, note }); }}
+          className="px-4 py-2 text-sm rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium">บันทึกผลตรวจ</button>
+      </div>
+    </Modal>
+  );
+}
+
+function ItemDetailModal({ ctx, item, onClose }) {
+  const { data } = ctx;
+  const type = data.types.find((x) => x.id === item.typeId);
+  const st = computeDueStatus(item, data.settings);
+  return (
+    <Modal title={`รายละเอียด: ${item.name}`} onClose={onClose} wide>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <StatusBadge status={st} theme="light" />
+        <ResultBadge result={item.result} />
+        <span className="text-xs text-slate-400 font-mono-code">{item.code}</span>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3 text-sm mb-4">
+        <Info label="ประเภท" value={`${type?.icon || ""} ${type?.name || "-"}`} />
+        <Info label="สถานที่ติดตั้ง" value={item.location || "-"} />
+        <Info label="อาคาร/ชั้น/แผนก" value={`${item.building || "-"} / ${item.floor || "-"} / ${item.department || "-"}`} />
+        <Info label="ตรวจล่าสุด" value={formatThaiDate(item.lastInspected)} />
+        <Info label="ครบกำหนดถัดไป" value={formatThaiDate(item.nextDue)} />
+        <Info label="ผู้ตรวจสอบ" value={item.inspector || "-"} />
+        {type?.fields?.map((f) => (
+          <Info key={f.id} label={f.label} value={item.customValues?.[f.id] || "-"} />
+        ))}
+      </div>
+      {item.notes && <div className="text-sm mb-4"><span className="text-slate-500">หมายเหตุ: </span>{item.notes}</div>}
+      {(item.images || []).length > 0 && (
+        <div className="mb-4">
+          <div className="text-xs font-semibold text-slate-500 mb-2">รูปภาพแนบ</div>
+          <div className="flex flex-wrap gap-2">
+            {item.images.map((im) => <img key={im.id} src={im.data} className="w-20 h-20 object-cover rounded-lg border border-slate-200" />)}
+          </div>
+        </div>
+      )}
+      <div>
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-2"><I name="History" className="w-3.5 h-3.5" /> ประวัติการตรวจย้อนหลัง</div>
+        <div className="border border-slate-200 rounded-lg overflow-hidden">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-100 text-slate-500"><tr>
+              <th className="px-3 py-2 text-left">วันที่</th><th className="px-3 py-2 text-left">ผู้ตรวจ</th>
+              <th className="px-3 py-2 text-left">ผล</th><th className="px-3 py-2 text-left">หมายเหตุ</th>
+            </tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {(item.history || []).map((h) => (
+                <tr key={h.id}>
+                  <td className="px-3 py-2">{formatThaiDate(h.date)}</td>
+                  <td className="px-3 py-2">{h.inspector}</td>
+                  <td className="px-3 py-2"><ResultBadge result={h.result} /></td>
+                  <td className="px-3 py-2 text-slate-500">{h.note || h.defect || "-"}</td>
+                </tr>
+              ))}
+              {(item.history || []).length === 0 && <tr><td colSpan={4} className="text-center py-4 text-slate-400">ยังไม่มีประวัติ</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+function Info({ label, value }) {
+  return (
+    <div className="bg-slate-50 rounded-lg px-3 py-2">
+      <div className="text-[11px] text-slate-400">{label}</div>
+      <div className="text-slate-800 truncate">{value}</div>
+    </div>
+  );
+}
+
+function QRModal({ item, typeName, onClose }) {
+  const payload = `รหัส: ${item.code} | ${item.name} | ประเภท: ${typeName}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(payload)}`;
+  return (
+    <Modal title="QR Code สำหรับอุปกรณ์" onClose={onClose}>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <img src={qrUrl} alt="QR" className="w-56 h-56 border border-slate-200 rounded-xl" />
+        <div className="font-mono-code text-sm font-semibold">{item.code}</div>
+        <div className="text-sm text-slate-600">{item.name}</div>
+        <div className="text-xs text-slate-400 max-w-xs">สแกนแล้วจะพบข้อมูลสรุปอุปกรณ์นี้ (รหัส/ชื่อ/ประเภท) สำหรับติดป้ายที่ตัวอุปกรณ์จริง</div>
+        <button onClick={() => window.print()} className="flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg bg-slate-900 text-white"><I name="Printer" className="w-4 h-4" /> พิมพ์ป้าย QR</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Types page                                                             */
+/* ---------------------------------------------------------------------- */
+
+function TypesPage({ ctx }) {
+  const { data, updateData, addLog, showToast, t } = ctx;
+  const [showForm, setShowForm] = useState(false);
+  const [editingType, setEditingType] = useState(null);
+
+  function saveType(ty) {
+    updateData((prev) => {
+      const exists = prev.types.some((x) => x.id === ty.id);
+      return { ...prev, types: exists ? prev.types.map((x) => (x.id === ty.id ? ty : x)) : [...prev.types, ty] };
+    });
+    addLog(editingType ? "แก้ไขประเภทการตรวจ" : "เพิ่มประเภทการตรวจ", ty.name);
+    showToast("บันทึกประเภทการตรวจแล้ว");
+    setShowForm(false); setEditingType(null);
+  }
+  function deleteType(ty) {
+    const used = data.items.some((i) => i.typeId === ty.id);
+    if (used) { showToast("ไม่สามารถลบได้ เนื่องจากมีอุปกรณ์ใช้ประเภทนี้อยู่", "error"); return; }
+    if (!window.confirm(`ลบประเภท "${ty.name}" ใช่หรือไม่?`)) return;
+    updateData((prev) => ({ ...prev, types: prev.types.filter((x) => x.id !== ty.id) }));
+    addLog("ลบประเภทการตรวจ", ty.name);
+    showToast("ลบประเภทแล้ว");
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className={cx("text-sm", t.subtext)}>จัดการประเภทการตรวจสอบและฟอร์มเฉพาะของแต่ละประเภท — เพิ่มได้ไม่จำกัดโดยไม่ต้องแก้ไขโค้ด</div>
+        <button onClick={() => { setEditingType(null); setShowForm(true); }} className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-3 py-2 rounded-lg">
+          <I name="PackagePlus" className="w-4 h-4" /> เพิ่มประเภทใหม่
+        </button>
+      </div>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {data.types.map((ty) => {
+          const count = data.items.filter((i) => i.typeId === ty.id).length;
+          return (
+            <div key={ty.id} className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="text-2xl">{ty.icon}</div>
+                  <div>
+                    <div className="font-medium">{ty.name}</div>
+                    <div className={cx("text-xs", t.subtext)}>{count} รายการ • รอบตรวจปกติ {ty.defaultFreq} วัน</div>
+                  </div>
+                </div>
+                <div className="flex gap-1">
+                  <button onClick={() => { setEditingType(ty); setShowForm(true); }} className="p-1.5 rounded-lg hover:bg-slate-100"><I name="Pencil" className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => deleteType(ty)} className="p-1.5 rounded-lg hover:bg-red-50 text-red-500"><I name="Trash2" className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+              {ty.fields.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {ty.fields.map((f) => <span key={f.id} className={cx("text-[11px] px-2 py-1 rounded-md", t.tableHead)}>{f.label}</span>)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {showForm && <TypeFormModal type={editingType} onClose={() => { setShowForm(false); setEditingType(null); }} onSave={saveType} />}
+    </div>
+  );
+}
+
+function TypeFormModal({ type, onClose, onSave }) {
+  const [form, setForm] = useState(() => type ? { ...type, fields: type.fields.map((f) => ({ ...f })) } : { id: uid("type"), name: "", icon: "🔧", defaultFreq: 90, fields: [] });
+  function set(k, v) { setForm((f) => ({ ...f, [k]: v })); }
+  function addField() { set("fields", [...form.fields, { id: uid("field"), label: "", type: "text", options: [] }]); }
+  function updField(idx, patch) { set("fields", form.fields.map((f, i) => (i === idx ? { ...f, ...patch } : f))); }
+  function removeField(idx) { set("fields", form.fields.filter((_, i) => i !== idx)); }
+
+  return (
+    <Modal title={type ? "แก้ไขประเภทการตรวจ" : "เพิ่มประเภทการตรวจใหม่"} onClose={onClose} wide>
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Field label="ไอคอน (emoji)"><input className={inputCls} value={form.icon} onChange={(e) => set("icon", e.target.value)} /></Field>
+        <Field label="ชื่อประเภทการตรวจ" required><input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} /></Field>
+        <Field label="รอบตรวจปกติ (วัน)"><input type="number" className={inputCls} value={form.defaultFreq} onChange={(e) => set("defaultFreq", Number(e.target.value))} /></Field>
+      </div>
+      <div className="border-t border-slate-200 pt-3 mt-1">
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-xs font-semibold text-slate-500">ฟอร์มตรวจเฉพาะประเภทนี้ (ฟิลด์เพิ่มเติม)</div>
+          <button onClick={addField} className="text-xs flex items-center gap-1 text-teal-600 hover:underline"><I name="Plus" className="w-3.5 h-3.5" /> เพิ่มฟิลด์</button>
+        </div>
+        <div className="space-y-2">
+          {form.fields.map((f, idx) => (
+            <div key={f.id} className="flex items-center gap-2 bg-slate-50 rounded-lg p-2">
+              <input className={cx(inputCls, "flex-1")} placeholder="ชื่อฟิลด์" value={f.label} onChange={(e) => updField(idx, { label: e.target.value })} />
+              <select className={cx(inputCls, "w-32")} value={f.type} onChange={(e) => updField(idx, { type: e.target.value })}>
+                {FIELD_TYPES.map((ft) => <option key={ft.value} value={ft.value}>{ft.label}</option>)}
+              </select>
+              {f.type === "select" && (
+                <input className={cx(inputCls, "flex-1")} placeholder="ตัวเลือก คั่นด้วยจุลภาค" value={(f.options || []).join(",")} onChange={(e) => updField(idx, { options: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} />
+              )}
+              <button onClick={() => removeField(idx)} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"><I name="Trash2" className="w-3.5 h-3.5" /></button>
+            </div>
+          ))}
+          {form.fields.length === 0 && <div className="text-xs text-slate-400">ยังไม่มีฟิลด์เพิ่มเติมสำหรับประเภทนี้</div>}
+        </div>
+      </div>
+      <div className="flex justify-end gap-2 mt-5 border-t border-slate-200 pt-4">
+        <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-slate-300 hover:bg-slate-50">ยกเลิก</button>
+        <button onClick={() => { if (!form.name) return; onSave(form); }} className="px-4 py-2 text-sm rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium">บันทึก</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Calendar page                                                          */
+/* ---------------------------------------------------------------------- */
+
+function CalendarPage({ ctx }) {
+  const { data, t, theme } = ctx;
+  const [cursor, setCursor] = useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const [selectedDay, setSelectedDay] = useState(null);
+
+  const year = cursor.getFullYear(), month = cursor.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const dueMap = useMemo(() => {
+    const m = {};
+    data.items.forEach((i) => {
+      if (!i.nextDue) return;
+      m[i.nextDue] = m[i.nextDue] || [];
+      m[i.nextDue].push(i);
+    });
+    return m;
+  }, [data.items]);
+
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  const monthLabel = cursor.toLocaleDateString("th-TH", { year: "numeric", month: "long" });
+  const weekdays = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
+
+  return (
+    <div className="space-y-4">
+      <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+        <div className="flex items-center justify-between mb-4">
+          <button onClick={() => setCursor(new Date(year, month - 1, 1))} className={cx("p-2 rounded-lg", t.hover)}><I name="ChevronLeft" className="w-4 h-4" /></button>
+          <div className="font-display font-semibold">{monthLabel}</div>
+          <button onClick={() => setCursor(new Date(year, month + 1, 1))} className={cx("p-2 rounded-lg", t.hover)}><I name="ChevronRight" className="w-4 h-4" /></button>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-slate-400 mb-1">
+          {weekdays.map((w) => <div key={w}>{w}</div>)}
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {cells.map((d, idx) => {
+            if (!d) return <div key={idx} />;
+            const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const due = dueMap[dateStr] || [];
+            const overdue = due.filter((i) => diffDaysFromToday(i.nextDue) < 0).length;
+            const isToday = dateStr === todayStr();
+            return (
+              <button key={idx} onClick={() => setSelectedDay(dateStr)}
+                className={cx("aspect-square rounded-lg border p-1.5 flex flex-col items-start text-left transition-colors",
+                  isToday ? "border-teal-500" : t.panelBorder, t.hover, selectedDay === dateStr && "ring-2 ring-teal-500")}>
+                <span className={cx("text-xs", isToday && "font-bold text-teal-600")}>{d}</span>
+                {due.length > 0 && (
+                  <span className={cx("mt-auto text-[10px] px-1.5 py-0.5 rounded-full self-start", overdue > 0 ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-700")}>
+                    {due.length} รายการ
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {selectedDay && (
+        <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+          <div className="font-display font-semibold mb-2 text-sm">รายการที่ครบกำหนดวันที่ {formatThaiDate(selectedDay)}</div>
+          {(dueMap[selectedDay] || []).length === 0 ? <EmptyMini text="ไม่มีรายการ" /> : (
+            <ul className="space-y-1.5">
+              {dueMap[selectedDay].map((i) => (
+                <li key={i.id} className={cx("flex items-center justify-between text-sm px-3 py-2 rounded-lg", theme === "dark" ? "bg-slate-800/60" : "bg-slate-50")}>
+                  <span className="font-mono-code text-xs">{i.code}</span>
+                  <span className="flex-1 px-2 truncate">{i.name}</span>
+                  <StatusBadge status={computeDueStatus(i, data.settings)} theme={theme} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Reports page                                                           */
+/* ---------------------------------------------------------------------- */
+
+function ReportsPage({ ctx }) {
+  const { data, updateData, addLog, showToast, t } = ctx;
+  const [reportType, setReportType] = useState("all");
+  const [month, setMonth] = useState(todayStr().slice(0, 7));
+  const [year, setYear] = useState(todayStr().slice(0, 4));
+  const fileRef = useRef(null);
+
+  function getRows() {
+    let rows = data.items;
+    if (reportType === "overdue") rows = rows.filter((i) => computeDueStatus(i, data.settings) === "overdue");
+    if (reportType === "monthly") rows = rows.filter((i) => (i.lastInspected || "").slice(0, 7) === month);
+    if (reportType === "yearly") rows = rows.filter((i) => (i.lastInspected || "").slice(0, 4) === year);
+    return rows;
+  }
+
+  function exportExcel() {
+    const rows = getRows().map((i) => ({
+      "รหัส": i.code, "ชื่ออุปกรณ์": i.name,
+      "ประเภท": data.types.find((x) => x.id === i.typeId)?.name || "",
+      "สถานที่": i.location, "อาคาร": i.building, "ชั้น": i.floor, "แผนก": i.department,
+      "รอบตรวจ (วัน)": i.frequencyDays, "ตรวจล่าสุด": i.lastInspected, "ครบกำหนดถัดไป": i.nextDue,
+      "ผู้ตรวจสอบ": i.inspector, "ผลการตรวจ": i.result, "สถานะ": STATUS_META[computeDueStatus(i, data.settings)].label,
+      "รายละเอียดข้อบกพร่อง": i.defect, "หมายเหตุ": i.notes,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "รายงาน");
+    XLSX.writeFile(wb, `รายงานการตรวจสอบ-${todayStr()}.xlsx`);
+    addLog("Export Excel", `${rows.length} รายการ`);
+    showToast("ส่งออก Excel สำเร็จ");
+  }
+
+  function importExcel(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const wb = XLSX.read(evt.target.result, { type: "binary" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws);
+        const typeByName = Object.fromEntries(data.types.map((ty) => [ty.name, ty.id]));
+        const newItems = rows.map((r) => {
+          const freq = Number(r["รอบตรวจ (วัน)"]) || 90;
+          const last = r["ตรวจล่าสุด"] ? String(r["ตรวจล่าสุด"]).slice(0, 10) : todayStr();
+          return {
+            id: uid("item"), typeId: typeByName[r["ประเภท"]] || data.types[0]?.id,
+            code: String(r["รหัส"] || ""), name: String(r["ชื่ออุปกรณ์"] || ""),
+            location: r["สถานที่"] || "", building: r["อาคาร"] || "", floor: r["ชั้น"] || "", department: r["แผนก"] || "",
+            frequencyDays: freq, lastInspected: last, nextDue: addDays(last, freq),
+            inspector: r["ผู้ตรวจสอบ"] || "", result: r["ผลการตรวจ"] || "ผ่าน",
+            defect: r["รายละเอียดข้อบกพร่อง"] || "", notes: r["หมายเหตุ"] || "",
+            images: [], documents: [], customValues: {}, history: [],
+          };
+        }).filter((r) => r.code && r.name);
+        updateData((prev) => ({ ...prev, items: [...prev.items, ...newItems] }));
+        addLog("นำเข้าข้อมูลจาก Excel", `${newItems.length} รายการ`);
+        showToast(`นำเข้าสำเร็จ ${newItems.length} รายการ`);
+      } catch (err) {
+        showToast("นำเข้าไฟล์ไม่สำเร็จ ตรวจสอบรูปแบบไฟล์", "error");
+      }
+    };
+    reader.readAsBinaryString(file);
+    e.target.value = "";
+  }
+
+  const rows = getRows();
+
+  return (
+    <div className="space-y-4">
+      <div className={cx("rounded-2xl border p-4 flex flex-wrap items-center gap-3", t.panel, t.panelBorder)}>
+        <select value={reportType} onChange={(e) => setReportType(e.target.value)} className={cx("text-sm rounded-lg border px-3 py-2", t.input)}>
+          <option value="all">รายงานทั้งหมด</option>
+          <option value="overdue">รายงานรายการที่เกินกำหนด</option>
+          <option value="monthly">รายงานประจำเดือน</option>
+          <option value="yearly">รายงานประจำปี</option>
+        </select>
+        {reportType === "monthly" && <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={cx("text-sm rounded-lg border px-3 py-2", t.input)} />}
+        {reportType === "yearly" && <input type="number" value={year} onChange={(e) => setYear(e.target.value)} className={cx("text-sm rounded-lg border px-3 py-2 w-24", t.input)} />}
+        <div className="flex-1" />
+        <button onClick={exportExcel} className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium"><I name="FileSpreadsheet" className="w-4 h-4" /> Export Excel</button>
+        <button onClick={() => window.print()} className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium"><I name="Printer" className="w-4 h-4" /> พิมพ์ / PDF</button>
+        <button onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 font-medium"><I name="Upload" className="w-4 h-4" /> นำเข้าจาก Excel</button>
+        <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={importExcel} />
+      </div>
+
+      <div className={cx("rounded-2xl border overflow-hidden print-area", t.panel, t.panelBorder)}>
+        <div className="p-4 border-b border-slate-200 hidden print:block">
+          <div className="font-display font-bold text-lg">{data.settings.companyName}</div>
+          <div className="text-sm text-slate-500">รายงานการตรวจสอบความปลอดภัย — พิมพ์เมื่อ {formatThaiDate(todayStr())}</div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className={t.tableHead}>
+              <tr className="text-left">
+                <th className="px-3 py-2">รหัส</th><th className="px-3 py-2">ชื่ออุปกรณ์</th><th className="px-3 py-2">ประเภท</th>
+                <th className="px-3 py-2">แผนก</th><th className="px-3 py-2">ตรวจล่าสุด</th><th className="px-3 py-2">ครบกำหนด</th>
+                <th className="px-3 py-2">สถานะ</th><th className="px-3 py-2">ผล</th>
+              </tr>
+            </thead>
+            <tbody className={cx("divide-y", t.divide)}>
+              {rows.map((i) => (
+                <tr key={i.id}>
+                  <td className="px-3 py-2 font-mono-code text-xs">{i.code}</td>
+                  <td className="px-3 py-2">{i.name}</td>
+                  <td className="px-3 py-2 text-xs">{data.types.find((x) => x.id === i.typeId)?.name}</td>
+                  <td className="px-3 py-2 text-xs">{i.department}</td>
+                  <td className="px-3 py-2 text-xs">{formatThaiDate(i.lastInspected)}</td>
+                  <td className="px-3 py-2 text-xs">{formatThaiDate(i.nextDue)}</td>
+                  <td className="px-3 py-2"><StatusBadge status={computeDueStatus(i, data.settings)} theme="light" /></td>
+                  <td className="px-3 py-2"><ResultBadge result={i.result} /></td>
+                </tr>
+              ))}
+              {rows.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-slate-400">ไม่มีข้อมูลตามเงื่อนไขที่เลือก</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Users page                                                             */
+/* ---------------------------------------------------------------------- */
+
+function UsersPage({ ctx }) {
+  const { data, updateData, addLog, showToast, t } = ctx;
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("User");
+
+  function addUser() {
+    if (!name.trim()) return;
+    const u = { id: uid("user"), name: name.trim(), role };
+    updateData((prev) => ({ ...prev, users: [...prev.users, u] }));
+    addLog("เพิ่มผู้ใช้งาน", `${u.name} (${u.role})`);
+    showToast("เพิ่มผู้ใช้งานแล้ว");
+    setName("");
+  }
+  function removeUser(u) {
+    if (data.users.length <= 1) { showToast("ต้องมีผู้ใช้งานอย่างน้อย 1 คน", "error"); return; }
+    if (!window.confirm(`ลบผู้ใช้งาน "${u.name}" ใช่หรือไม่?`)) return;
+    updateData((prev) => ({ ...prev, users: prev.users.filter((x) => x.id !== u.id) }));
+    addLog("ลบผู้ใช้งาน", u.name);
+  }
+  function changeRole(u, newRole) {
+    updateData((prev) => ({ ...prev, users: prev.users.map((x) => (x.id === u.id ? { ...x, role: newRole } : x)) }));
+    addLog("แก้ไขสิทธิ์ผู้ใช้งาน", `${u.name} -> ${newRole}`);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+        <div className="text-sm font-display font-semibold mb-3">เพิ่มผู้ใช้งานใหม่</div>
+        <div className="flex flex-wrap gap-2">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อผู้ใช้งาน" className={cx("flex-1 min-w-[160px] text-sm rounded-lg border px-3 py-2", t.input)} />
+          <select value={role} onChange={(e) => setRole(e.target.value)} className={cx("text-sm rounded-lg border px-3 py-2", t.input)}>
+            <option value="Admin">Admin</option><option value="User">User</option>
+          </select>
+          <button onClick={addUser} className="flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-3 py-2 rounded-lg"><I name="Plus" className="w-4 h-4" /> เพิ่ม</button>
+        </div>
+        <div className="text-[11px] text-slate-400 mt-2">หมายเหตุ: ต้นแบบนี้ยังไม่มีระบบล็อกอินด้วยรหัสผ่านจริง เป็นเพียงการจำลองสิทธิ์การใช้งานเพื่อสาธิตการทำงาน</div>
+      </div>
+      <div className={cx("rounded-2xl border overflow-hidden", t.panel, t.panelBorder)}>
+        <table className="w-full text-sm">
+          <thead className={t.tableHead}><tr className="text-left"><th className="px-4 py-2.5">ชื่อ</th><th className="px-4 py-2.5">สิทธิ์</th><th className="px-4 py-2.5 text-right">จัดการ</th></tr></thead>
+          <tbody className={cx("divide-y", t.divide)}>
+            {data.users.map((u) => (
+              <tr key={u.id}>
+                <td className="px-4 py-2.5">{u.name}</td>
+                <td className="px-4 py-2.5">
+                  <select value={u.role} onChange={(e) => changeRole(u, e.target.value)} className={cx("text-xs rounded-lg border px-2 py-1", t.input)}>
+                    <option value="Admin">Admin</option><option value="User">User</option>
+                  </select>
+                </td>
+                <td className="px-4 py-2.5 text-right"><button onClick={() => removeUser(u)} className="p-1.5 rounded-lg hover:bg-red-50 text-red-500"><I name="Trash2" className="w-4 h-4" /></button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+        <div className="text-sm font-display font-semibold mb-3">Log การแก้ไขข้อมูลล่าสุด</div>
+        <ul className="space-y-1.5 max-h-72 overflow-y-auto">
+          {data.logs.slice(0, 30).map((l) => (
+            <li key={l.id} className="text-xs flex gap-2 border-b border-dashed border-slate-100 pb-1.5">
+              <span className="text-slate-400 shrink-0">{new Date(l.date).toLocaleString("th-TH")}</span>
+              <span className="font-medium shrink-0">{l.user}:</span>
+              <span className="text-slate-500">{l.action} — {l.detail}</span>
+            </li>
+          ))}
+          {data.logs.length === 0 && <div className="text-xs text-slate-400">ยังไม่มีบันทึก</div>}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Settings page                                                          */
+/* ---------------------------------------------------------------------- */
+
+function SettingsPage({ ctx }) {
+  const { data, updateData, showToast, t } = ctx;
+  const [company, setCompany] = useState(data.settings.companyName);
+  const [alertDays, setAlertDays] = useState(data.settings.alertDays.join(","));
+  const [soon, setSoon] = useState(data.settings.soonThreshold);
+  const fileRef = useRef(null);
+
+  function saveSettings() {
+    updateData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings, companyName: company,
+        alertDays: alertDays.split(",").map((s) => Number(s.trim())).filter((n) => n > 0),
+        soonThreshold: Number(soon) || 30,
+      },
+    }));
+    showToast("บันทึกการตั้งค่าแล้ว");
+  }
+
+  function backup() {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `สำรองข้อมูล-${todayStr()}.json`; a.click();
+    URL.revokeObjectURL(url);
+    showToast("สำรองข้อมูลสำเร็จ");
+  }
+  function restore(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const parsed = JSON.parse(evt.target.result);
+        if (!parsed.items || !parsed.types) throw new Error("invalid");
+        if (!window.confirm("การกู้คืนจะแทนที่ข้อมูลทั้งหมดในปัจจุบัน ยืนยันหรือไม่?")) return;
+        updateData(() => parsed);
+        showToast("กู้คืนข้อมูลสำเร็จ");
+      } catch { showToast("ไฟล์สำรองข้อมูลไม่ถูกต้อง", "error"); }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+        <div className="text-sm font-display font-semibold mb-3">ข้อมูลทั่วไป</div>
+        <Field label="ชื่อบริษัท"><input className={inputCls} value={company} onChange={(e) => setCompany(e.target.value)} /></Field>
+        <Field label="แจ้งเตือนล่วงหน้า (วัน คั่นด้วยจุลภาค)"><input className={inputCls} value={alertDays} onChange={(e) => setAlertDays(e.target.value)} placeholder="7,15,30" /></Field>
+        <Field label="เกณฑ์ 'ใกล้ครบกำหนด' บนแดชบอร์ด (วัน)"><input type="number" className={inputCls} value={soon} onChange={(e) => setSoon(e.target.value)} /></Field>
+        <button onClick={saveSettings} className="px-4 py-2 text-sm rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium">บันทึกการตั้งค่า</button>
+      </div>
+      <div className={cx("rounded-2xl border p-4", t.panel, t.panelBorder)}>
+        <div className="text-sm font-display font-semibold mb-3">สำรอง / กู้คืนข้อมูล</div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={backup} className="flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg border border-slate-300 hover:bg-slate-50"><I name="Download" className="w-4 h-4" /> สำรองข้อมูล (Export JSON)</button>
+          <button onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg border border-slate-300 hover:bg-slate-50"><I name="RotateCcw" className="w-4 h-4" /> กู้คืนข้อมูล</button>
+          <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={restore} />
+        </div>
+      </div>
+      <div className={cx("rounded-2xl border p-4 text-xs leading-relaxed", t.panel, t.panelBorder, t.subtext)}>
+        หมายเหตุเกี่ยวกับข้อมูล: ข้อมูลของแอปนี้ถูกเก็บแบบ "ใช้ร่วมกัน" (shared) — ทุกคนที่เปิดลิงก์นี้จะเห็นและแก้ไขข้อมูลชุดเดียวกัน จึงเหมาะสำหรับใช้งานภายในทีมเดียวกัน แต่หากต้องการแยกข้อมูลของแต่ละบริษัท/แผนกอย่างเป็นทางการ ควรเชื่อมต่อกับฐานข้อมูลจริงและระบบยืนยันตัวตน (login) ที่ปลอดภัยกว่านี้
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/*  In-memory storage fallback (in case window.storage is unavailable)     */
+/* ---------------------------------------------------------------------- */
+
+if (!window.storage) {
+  const mem = {};
+  window.storage = {
+    async get(key) { return mem[key] ? { key, value: mem[key] } : null; },
+    async set(key, value) { mem[key] = value; return { key, value }; },
+    async delete(key) { delete mem[key]; return { key, deleted: true }; },
+    async list(prefix) { return { keys: Object.keys(mem).filter((k) => !prefix || k.startsWith(prefix)) }; },
+  };
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
